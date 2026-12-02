@@ -88,7 +88,6 @@ foreach ($studies as $study) {
     <link rel="stylesheet" href="../../assets/css/site.css?v=logo-20261202b">
     <link rel="stylesheet" href="../../assets/css/dashboard.css">
     <link rel="stylesheet" href="../../assets/css/my-studies.css?v=popup-polish-2">
-    <!-- Self-contained confirmation-dialog styles to prevent stale CSS from showing an unstyled native dialog. -->
     <style>
         dialog#study-action-dialog {
             position: fixed;
@@ -483,7 +482,6 @@ foreach ($studies as $study) {
     </section>
 </main>
 
-<!-- The links remain functional without JavaScript, using the existing confirmation pages. -->
 <dialog class="studies-dialog" id="study-action-dialog" aria-labelledby="study-dialog-title" aria-describedby="study-dialog-description">
     <div class="studies-modal__head">
         <span class="studies-modal__icon" id="study-dialog-icon" aria-hidden="true">?</span>

@@ -2,8 +2,9 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../../app/core/db.php';
+require_once __DIR__ . '/../../app/core/secure-session.php';
 
-session_start();
+startSecureSession();
 
 if (!isset($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
