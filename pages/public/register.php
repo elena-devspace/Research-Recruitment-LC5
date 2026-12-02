@@ -117,14 +117,15 @@ function escape(string $value): string {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Create an Account | Research Recruitment</title>
-    <link rel="stylesheet" href="../../assets/css/site.css">
+    <link rel="stylesheet" href="../../assets/css/site.css?v=logo-20261202b">
 </head>
 <body>
 <header class="site-header">
     <div class="site-header__inner">
         <a class="brand" href="../../index.php" aria-label="Research Recruitment homepage">
-            <span class="brand__mark">LOGO</span>
-            <span class="brand__name">Research Recruitment</span>
+<span class="brand__mark">
+                <img src="../../assets/images/WebsiteLogo.png" alt="" aria-hidden="true" width="795" height="301">
+            </span>
         </a>
         <nav class="site-nav" aria-label="Main navigation">
             <a href="login.php">Log in</a>

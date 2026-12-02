@@ -1,4 +1,3 @@
-/* Send invitation — KV6014 Research Recruitment */
 .invite-page { padding-top: 28px; padding-bottom: 70px; }
 .invite-back { display: inline-block; margin-bottom: 22px; color: var(--navy-deep); text-decoration: none; font-size: 13px; font-weight: 700; }
 .invite-back:hover { text-decoration: underline; }

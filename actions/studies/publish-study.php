@@ -151,8 +151,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } else {
         try {
-            // Recheck ownership, draft status and verification
-            // when performing the actual database update.
             $update = $pdo->prepare(
                 "UPDATE studies s
                  INNER JOIN academic_profiles ap

@@ -34,8 +34,22 @@ button, input[type="submit"] { cursor: pointer; }
 .site-header { background: var(--navy); color: #fff; }
 .site-header__inner { max-width: 1120px; min-height: 68px; margin: auto; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 20px; }
 .brand { display: inline-flex; align-items: center; gap: 12px; color: #fff; text-decoration: none; font-weight: 700; }
-.brand__mark { display: grid; place-items: center; width: 64px; height: 42px; padding: 4px; border-radius: 5px; background: var(--yellow); color: var(--navy-deep); font-size: 12px; letter-spacing: .02em; }
-.brand__name { font-size: 16px; letter-spacing: -.01em; }
+.brand__mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 185px;
+    height: 61px;
+    padding: 2px 5px;
+    background: #fff;
+    border: 2px solid #fff;
+    border-radius: 13px;
+    box-shadow: 0 3px 10px rgba(16, 26, 46, .16);
+    overflow: hidden;
+}
+.brand__mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.brand:hover .brand__mark { box-shadow: 0 5px 13px rgba(16, 26, 46, .25); }
 .site-nav { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .site-nav a { color: #fff; padding: 9px 14px; text-decoration: none; border-radius: 8px; font-size: 14px; }
 .site-nav a:hover, .site-nav a[aria-current="page"] { background: rgba(255,255,255,.14); }
@@ -83,8 +97,8 @@ main.page-shell { flex: 1 0 auto; }
 .site-footer__items span { opacity: .9; }
 
 @media (max-width: 760px) {
-    .brand__name { display: none; }
     .site-header__inner { padding: 10px 16px; }
+    .brand__mark { width: 160px; height: 54px; }
     .auth-layout { grid-template-columns: 1fr; gap: 26px; padding: 36px 0 60px; }
     .auth-intro { padding: 0; }
     .auth-intro h1 { font-size: 33px; }
@@ -96,3 +110,6 @@ main.page-shell { flex: 1 0 auto; }
     .auth-card { padding: 22px 18px; }
     .site-nav a { padding: 8px 10px; }
 }
+
+ .site-header .brand .brand__mark { background: #fff !important; border: 2px solid #fff !important; border-radius: 13px !important; overflow: hidden; }
+ .site-header .brand .brand__mark img { display:block!important; max-width:100%; width:100%; height:100%; object-fit:contain; }
