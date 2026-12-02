@@ -375,7 +375,7 @@ foreach ($studies as $study) {
                     ?>
                     <article class="study-card" aria-labelledby="study-title-<?= $studyId ?>">
                         <div class="study-card__badges">
-                            <span class="study-card__topic"><?= e((string)$study['topic']) ?></span>
+                            <span class="study-card__topic">Research topic: <?= e((string)$study['topic']) ?></span>
                             <span class="study-card__tag"><?= e($format) ?></span>
                             <?php if ((int)($study['is_test'] ?? 0) === 1): ?>
                                 <span class="study-card__tag">Fictional test study</span>
