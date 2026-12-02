@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../../app/core/db.php';
 require_once __DIR__ . '/../../app/core/secure-session.php';
+require_once __DIR__ . '/../../app/core/login-throttle.php';
 
 startSecureSession();
 
@@ -32,31 +33,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !isset($_SESSION['user_id'])) {
     } else {
         try {
             $pdo = getConnection();
-            $stmt = $pdo->prepare(
-                'SELECT user_id, first_name, email, password_hash, role
-                 FROM users
-                 WHERE email = :email
-                 LIMIT 1'
-            );
-            $stmt->execute([':email' => $email]);
-            $user = $stmt->fetch();
 
-            if (
-                $user &&
-                isset($dashboardRoutes[(string)$user['role']]) &&
-                password_verify($password, (string)$user['password_hash'])
-            ) {
-                session_regenerate_id(true);
-                $_SESSION['user_id'] = (int)$user['user_id'];
-                $_SESSION['first_name'] = (string)$user['first_name'];
-                $_SESSION['role'] = (string)$user['role'];
-                $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            if (loginIsThrottled($pdo, $email)) {
+                $error = 'Too many login attempts. Please try again in up to 15 minutes.';
+            } else {
+                $stmt = $pdo->prepare(
+                    'SELECT user_id, first_name, email, password_hash, role
+                     FROM users
+                     WHERE email = :email
+                     LIMIT 1'
+                );
 
-                header('Location: ' . $dashboardRoutes[$user['role']]);
-                exit;
+                $stmt->execute([':email' => $email]);
+                $user = $stmt->fetch();
+
+                if (
+                    $user &&
+                    isset($dashboardRoutes[(string)$user['role']]) &&
+                    password_verify($password, (string)$user['password_hash'])
+                ) {
+                    loginClearAccountFailures($pdo, $email);
+                    session_regenerate_id(true);
+
+                    $_SESSION['user_id'] = (int) $user['user_id'];
+                    $_SESSION['first_name'] = (string) $user['first_name'];
+                    $_SESSION['role'] = (string) $user['role'];
+                    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
+                    header('Location: ' . $dashboardRoutes[$user['role']]);
+                    exit;
+                }
+
+                loginRecordFailure($pdo, $email);
+
+                $error = loginIsThrottled($pdo, $email)
+                    ? 'Too many login attempts. Please try again in up to 15 minutes.'
+                    : 'Invalid email or password.';
             }
-
-            $error = 'Invalid email or password.';
         } catch (Throwable $exception) {
             error_log('Login error: ' . $exception->getMessage());
             $error = 'Unable to log in right now.';
@@ -70,7 +83,7 @@ function escape(string $value): string
 }
 
 $isLoggedIn = isset($_SESSION['user_id']);
-$dashboard = $dashboardRoutes[(string)($_SESSION['role'] ?? '')] ?? null;
+$dashboard = $dashboardRoutes[(string) ($_SESSION['role'] ?? '')] ?? null;
 ?>
 <!DOCTYPE html>
 <html lang="en">
