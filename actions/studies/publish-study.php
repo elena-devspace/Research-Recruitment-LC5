@@ -111,11 +111,22 @@ if (
     $issues[] = 'The application deadline is after the end date.';
 }
 
-if (
-    !empty($study['application_deadline']) &&
-    $study['application_deadline'] < date('Y-m-d')
-) {
-    $issues[] = 'The application deadline has passed.';
+$today = (new DateTimeImmutable(
+    'today',
+    new DateTimeZone('Europe/London')
+))->format('Y-m-d');
+
+foreach ([
+    'start_date' => 'The study start date is in the past.',
+    'end_date' => 'The study end date has passed.',
+    'application_deadline' => 'The application deadline has passed.'
+] as $field => $message) {
+    if (
+        !empty($study[$field]) &&
+        $study[$field] < $today
+    ) {
+        $issues[] = $message;
+    }
 }
 
 if (
