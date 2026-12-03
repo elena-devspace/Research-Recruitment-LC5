@@ -26,7 +26,6 @@ if (!is_int($studyId)) {
     exit('Invalid study ID.');
 }
 
-// Retrieve only a study belonging to this academic.
 $stmt = $pdo->prepare(
     "SELECT s.*, ap.verification_status
      FROM studies s
@@ -63,7 +62,6 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Check the draft is ready for publication.
 $issues = [];
 
 $required = [
@@ -145,6 +143,12 @@ if ((float)$study['reimbursement_amount'] < 0) {
 }
 
 $error = '';
+$participationFormat = match ((string) ($study['participation_format'] ?? '')) {
+    'in_person' => 'In person',
+    'online' => 'Online',
+    'hybrid' => 'Hybrid',
+    default => 'Not specified'
+};
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
@@ -206,76 +210,155 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1.0">
-    <title>Publish Research Study</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Publish Research Study | Research Recruitment</title>
+    <link rel="stylesheet" href="../../assets/css/site.css?v=logo-20261202b">
+    <link rel="stylesheet" href="../../assets/css/dashboard.css">
+    <link rel="stylesheet" href="../../assets/css/publish-study.css?v=figma-1">
 </head>
 <body>
-
-<h1>Research Recruitment</h1>
-<h2>Publish Research Study</h2>
-
-<h3><?= e($study['title']) ?></h3>
-
-<p>Study ID: <?= (int)$studyId ?></p>
-<p>Current status: <?= e($study['status']) ?></p>
-<p>Researcher verification: Verified</p>
-
-<?php if ($error !== ''): ?>
-    <p role="alert"><?= e($error) ?></p>
-<?php endif; ?>
-
-<?php if (!empty($issues)): ?>
-
-    <h3>Publication Requirements</h3>
-    <p>This study cannot be published yet:</p>
-
-    <ul>
-        <?php foreach ($issues as $issue): ?>
-            <li><?= e($issue) ?></li>
-        <?php endforeach; ?>
-    </ul>
-
-    <p>
-        <a href="../../pages/researcher/edit-study.php?id=<?= (int)$studyId ?>">
-            Edit Study
+<header class="site-header">
+    <div class="site-header__inner">
+        <a class="brand" href="../../index.php" aria-label="Research Recruitment homepage">
+            <span class="brand__mark">
+                <img src="../../assets/images/WebsiteLogo.png" alt="" aria-hidden="true" width="795" height="301">
+            </span>
         </a>
-    </p>
+        <nav class="site-nav dashboard-nav" aria-label="Main navigation">
+            <a href="../../pages/researcher/academic-dashboard.php">Dashboard</a>
+            <a href="../../pages/researcher/my-studies.php" aria-current="page">My studies</a>
+            <a href="../../pages/researcher/review-applications.php">Applications</a>
+            <a href="../../pages/researcher/find-volunteers.php">Find volunteers</a>
+            <a href="../../pages/researcher/my-sent-requests.php">Invitations</a>
+            <a href="../../pages/shared/profile.php">My profile</a>
+            <form action="../../actions/account/logout.php" method="post" class="dashboard-logout">
+                <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+                <button type="submit" class="dashboard-logout__button">Log out</button>
+            </form>
+        </nav>
+    </div>
+</header>
 
-<?php else: ?>
+<main class="page-shell publish-page">
+    <a class="publish-back" href="../../pages/researcher/my-studies.php">&larr; Back to my research studies</a>
 
-    <p>The study has passed the basic publication checks.</p>
+    <section class="publish-hero" aria-labelledby="publish-title">
+        <div class="publish-hero__copy">
+            <span class="eyebrow">Your research workspace</span>
+            <h1 id="publish-title">Publish a research study</h1>
+            <p>Review your study details and publication requirements before making your research available to volunteers.</p>
+        </div>
+        <span class="publish-hero__pill">Draft study</span>
+    </section>
 
-    <p>
-        Once published, the study will have an
-        open status and can be included in study searches.
-    </p>
+    <?php if ($error !== ''): ?>
+        <div class="feedback feedback--error publish-feedback" role="alert"><?= e($error) ?></div>
+    <?php endif; ?>
 
-    <p>
-        Confirm that the study information is accurate.
-        Fictional studies must be clearly identified
-        as test data.
-    </p>
+    <div class="publish-overview-heading">
+        <div>
+            <span class="eyebrow">Publication review</span>
+            <h2>Study details at a glance</h2>
+        </div>
+        <p>Check that the right study is selected.</p>
+    </div>
 
-    <form method="post"
-          action="publish-study.php?id=<?= (int)$studyId ?>">
+    <div class="publish-overview">
+        <section class="publish-card" aria-labelledby="publish-study-heading">
+            <div class="publish-card__top">
+                <span class="publish-label">Selected research study</span>
+                <div class="publish-tags">
+                    <?php if ((int) ($study['is_test'] ?? 0) === 1): ?>
+                        <span class="publish-tag">Fictional test study</span>
+                    <?php endif; ?>
+                    <span class="publish-tag publish-tag--draft">Draft</span>
+                </div>
+            </div>
+            <h3 id="publish-study-heading"><?= e($study['title']) ?></h3>
+            <p class="publish-card__id">Study #<?= (int) $studyId ?> &middot; Not yet published</p>
 
-        <input type="hidden"
-               name="csrf_token"
-               value="<?= e($_SESSION['csrf_token']) ?>">
+            <dl class="publish-details">
+                <div><dt>Research topic</dt><dd><?= e($study['topic'] ?? 'Not specified') ?></dd></div>
+                <div><dt>Participation format</dt><dd><?= e($participationFormat) ?></dd></div>
+                <div><dt>Start date</dt><dd><?= e($study['start_date'] ?? 'Not set') ?></dd></div>
+                <div><dt>End date</dt><dd><?= e($study['end_date'] ?? 'Not set') ?></dd></div>
+                <div><dt>Application deadline</dt><dd><?= e($study['application_deadline'] ?? 'Not set') ?></dd></div>
+                <div><dt>Researcher verification</dt><dd>Verified</dd></div>
+            </dl>
+            <?php if ((int) ($study['is_test'] ?? 0) === 1): ?>
+                <div class="publish-note">This is a fictional test study. It must not be used for real recruitment or payments.</div>
+            <?php endif; ?>
+        </section>
 
-        <button type="submit">
-            Confirm Publication
-        </button>
-    </form>
+        <aside class="publish-side-card" aria-label="Publication workflow">
+            <span class="publish-side-card__eyebrow">Publication checklist</span>
+            <h3>Before you publish</h3>
+            <div class="publish-side-step"><span>01</span><p>Check the study information and eligibility requirements</p></div>
+            <div class="publish-side-step"><span>02</span><p>Confirm that all study dates are valid</p></div>
+            <div class="publish-side-step"><span>03</span><p>Publish to make the study available for recruitment</p></div>
+        </aside>
+    </div>
 
-<?php endif; ?>
+    <?php if (!empty($issues)): ?>
+        <section class="publish-status publish-status--attention" aria-labelledby="publish-requirements-title" role="alert">
+            <div class="publish-status__head">
+                <span class="publish-status__symbol" aria-hidden="true">!</span>
+                <div>
+                    <span class="eyebrow">Action required</span>
+                    <h2 id="publish-requirements-title">This study isn't ready to publish</h2>
+                    <p>Update the following information before trying again.</p>
+                </div>
+            </div>
+            <ul class="publish-issue-list">
+                <?php foreach ($issues as $issue): ?>
+                    <li><?= e($issue) ?></li>
+                <?php endforeach; ?>
+            </ul>
+            <div class="publish-actions">
+                <a class="btn btn--primary" href="../../pages/researcher/edit-study.php?id=<?= (int) $studyId ?>">Edit study</a>
+                <a class="btn publish-btn--secondary" href="../../pages/researcher/my-studies.php">Back to my studies</a>
+            </div>
+        </section>
+    <?php else: ?>
+        <section class="publish-status publish-status--ready" aria-labelledby="publish-ready-title">
+            <div class="publish-status__head">
+                <span class="publish-status__symbol" aria-hidden="true">✓</span>
+                <div>
+                    <span class="eyebrow">Ready for publication</span>
+                    <h2 id="publish-ready-title">Your study has passed the publication checks</h2>
+                    <p>Once published, your study will be marked as open and can appear in volunteer study searches.</p>
+                </div>
+            </div>
+            <div class="publish-actions">
+                <form method="post" action="publish-study.php?id=<?= (int) $studyId ?>">
+                    <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
+                    <button class="btn btn--primary" type="submit">Confirm publication</button>
+                </form>
+                <a class="btn publish-btn--secondary" href="../../pages/researcher/my-studies.php">Cancel &amp; return to my studies</a>
+            </div>
+        </section>
+    <?php endif; ?>
 
-<p>
-    <a href="../../pages/researcher/my-studies.php">
-        Cancel — Back to My Studies
-    </a>
-</p>
+    <section class="publish-shortcuts">
+        <div>
+            <h2>Keep your research organised</h2>
+            <p>Review other studies, create a new draft or return to your dashboard.</p>
+        </div>
+        <div class="publish-shortcuts__links">
+            <a class="btn publish-btn--secondary" href="../../pages/researcher/my-studies.php">My studies</a>
+            <a class="btn publish-btn--secondary" href="../../pages/researcher/create-study.php">Create study</a>
+            <a class="btn publish-btn--secondary" href="../../pages/researcher/academic-dashboard.php">Dashboard</a>
+        </div>
+    </section>
+</main>
 
+<footer class="site-footer">
+    <div class="site-footer__inner">
+        <span>© 2026 Research Recruitment &middot; KV6014 university project</span>
+        <div class="site-footer__items" aria-label="Additional information">
+            <span>Privacy Policy</span><span>Contact</span><span>Terms</span>
+        </div>
+    </div>
+</footer>
 </body>
 </html>
