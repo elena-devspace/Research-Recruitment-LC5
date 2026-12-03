@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     } elseif (!in_array(
         $decision,
-        ['accepted', 'declined'],
+        ['accepted', 'declined', 'withdrawn'],
         true
     )) {
 
@@ -93,8 +93,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stateStmt->execute([$requestId, $volunteerId]);
                 $state = $stateStmt->fetch(PDO::FETCH_ASSOC);
 
-                if (!$state || $state['status'] !== 'pending') {
-                    $error = 'This invitation has already been answered.';
+                $expectedStatus = $decision === 'withdrawn' ? 'accepted' : 'pending';
+
+                if (!$state || $state['status'] !== $expectedStatus) {
+                    $error = $decision === 'withdrawn'
+                        ? 'Only an accepted invitation can be withdrawn.'
+                        : 'This invitation has already been answered.';
                 } elseif ($decision === 'accepted' && $state['study_status'] !== 'open') {
                     $error = 'This study is no longer open, so the invitation cannot be accepted. You can still decline it.';
                 } elseif (
@@ -107,15 +111,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $update = $pdo->prepare(
                         "UPDATE participation_requests
                          SET status = ?, responded_at = NOW()
-                         WHERE request_id = ? AND volunteer_id = ? AND status = 'pending'"
+                         WHERE request_id = ? AND volunteer_id = ? AND status = ?"
                     );
-                    $update->execute([$decision, $requestId, $volunteerId]);
+                    $update->execute([$decision, $requestId, $volunteerId, $expectedStatus]);
 
                     if ($update->rowCount() === 1) {
                         $pdo->commit();
                         $_SESSION['invitation_success'] = $decision === 'accepted'
                             ? 'Invitation accepted successfully!'
-                            : 'Invitation declined successfully!';
+                            : ($decision === 'declined'
+                                ? 'Invitation declined successfully!'
+                                : 'You have withdrawn from this invitation successfully.');
+                        $_SESSION['invitation_csrf'] = bin2hex(random_bytes(32));
                         header('Location: my-invitations.php');
                         exit;
                     }
@@ -181,14 +188,6 @@ foreach ($invitations as $invitation) {
     }
 }
 
-$pendingCount = 0;
-
-foreach ($invitations as $invitation) {
-    if ($invitation['request_status'] === 'pending') {
-        $pendingCount++;
-    }
-}
-
 $statusCounts = [
     'pending' => 0,
     'accepted' => 0,
@@ -214,7 +213,7 @@ if (empty($_SESSION['csrf_token'])) {
     <title>My Invitations | Research Recruitment</title>
     <link rel="stylesheet" href="../../assets/css/site.css?v=logo-20261202b">
     <link rel="stylesheet" href="../../assets/css/dashboard.css">
-    <link rel="stylesheet" href="../../assets/css/my-invitations.css">
+    <link rel="stylesheet" href="../../assets/css/my-invitations.css?v=2">
 </head>
 <body>
 <header class="site-header">
@@ -308,7 +307,7 @@ if (empty($_SESSION['csrf_token'])) {
                 <?php foreach ($invitations as $invitation): ?>
                     <?php
                         $status = (string)$invitation['request_status'];
-                        $statusClass = in_array($status, ['pending', 'accepted', 'declined'], true)
+                        $statusClass = in_array($status, ['pending', 'accepted', 'declined', 'cancelled', 'withdrawn'], true)
                             ? $status
                             : 'unknown';
                         $capacity = $capacityByStudy[(int)$invitation['study_id']];
@@ -385,12 +384,28 @@ if (empty($_SESSION['csrf_token'])) {
                             </div>
                         <?php else: ?>
                             <div class="invitation-card__decision invitation-card__decision--<?= $statusClass ?>">
-                                <?= $status === 'accepted'
-                                    ? 'You have accepted this invitation.'
-                                    : ($status === 'declined'
-                                        ? 'You have declined this invitation.'
-                                        : 'This invitation has already been answered.') ?>
+                                <?php if ($status === 'accepted'): ?>
+                                    You have accepted this invitation.
+                                <?php elseif ($status === 'withdrawn'): ?>
+                                    You have withdrawn from this invitation. Your place is no longer reserved.
+                                <?php elseif ($status === 'cancelled'): ?>
+                                    The researcher has cancelled this invitation.
+                                <?php elseif ($status === 'declined'): ?>
+                                    You have declined this invitation.
+                                <?php else: ?>
+                                    This invitation has already been answered.
+                                <?php endif; ?>
                             </div>
+                            <?php if ($status === 'accepted'): ?>
+                                <form method="post" action="my-invitations.php"
+                                      class="invitation-card__actions" data-invitation-confirm
+                                      onsubmit="return confirm('Withdraw from this accepted invitation? Your participant place will be released.');">
+                                    <input type="hidden" name="csrf_token" value="<?= escapeInvitation($_SESSION['invitation_csrf']) ?>">
+                                    <input type="hidden" name="request_id" value="<?= (int)$invitation['request_id'] ?>">
+                                    <input type="hidden" name="decision" value="withdrawn">
+                                    <button type="submit" class="invitation-card__withdraw">Withdraw invitation</button>
+                                </form>
+                            <?php endif; ?>
                         <?php endif; ?>
                     </article>
                 <?php endforeach; ?>
@@ -410,7 +425,61 @@ if (empty($_SESSION['csrf_token'])) {
         </div>
     </section>
 </main>
-
+<dialog class="invite-dialog" id="withdraw-invitation-dialog" aria-labelledby="withdraw-invite-title" aria-describedby="withdraw-invite-description">
+    <div class="invite-dialog__head">
+        <span class="invite-dialog__icon" aria-hidden="true">!</span>
+        <div>
+            <span class="invite-dialog__eyebrow">Confirm invitation action</span>
+            <h2 id="withdraw-invite-title">Withdraw this invitation?</h2>
+        </div>
+        <button type="button" class="invite-dialog__close" data-invite-close aria-label="Close confirmation">&times;</button>
+    </div>
+    <p class="invite-dialog__label">Selected study</p>
+    <p class="invite-dialog__study" data-invite-study></p>
+    <p class="invite-dialog__description" id="withdraw-invite-description">Withdrawing will release your place in this study and end the invitation acceptance. You can no longer be contacted through this accepted invitation.</p>
+    <div class="invite-dialog__actions">
+        <button type="button" class="invite-dialog__secondary" data-invite-close>Keep invitation</button>
+        <button type="button" class="invite-dialog__danger" data-invite-confirm>Yes, withdraw</button>
+    </div>
+</dialog>
+<script>
+(() => {
+    const dialog = document.getElementById('withdraw-invitation-dialog');
+    if (!dialog || typeof dialog.showModal !== 'function' || typeof HTMLFormElement.prototype.requestSubmit !== 'function') {
+    return;
+  }
+  
+  const study = dialog.querySelector('[data-invite-study]');
+    let selectedForm = null;
+    let confirmedForm = null;
+    document.querySelectorAll('form[data-invitation-confirm]').forEach(form => {
+        form.removeAttribute('onsubmit');
+        form.addEventListener('submit', event => {
+            if (confirmedForm === form) {
+        return;
+      }
+            event.preventDefault();
+            if (dialog.open) {
+        return;
+      }
+            selectedForm = form;
+            study.textContent = form.closest('.invitation-card')?.querySelector('h3')?.textContent?.trim() || 'Selected study';
+            dialog.showModal();
+        });
+    });
+    dialog.querySelector('[data-invite-confirm]').addEventListener('click', () => {
+        if (!selectedForm) {
+        return;
+      }
+        confirmedForm = selectedForm;
+        selectedForm = null;
+        confirmedForm.requestSubmit();
+    });
+    dialog.querySelectorAll('[data-invite-close]').forEach(button => button.addEventListener('click', () => dialog.close()));
+    dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { selectedForm = null; });
+})();
+</script>
 <footer class="site-footer">
     <div class="site-footer__inner">
         <span>© 2026 Research Recruitment · KV6014 university project</span>

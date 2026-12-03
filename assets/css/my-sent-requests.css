@@ -57,3 +57,28 @@
 @media (max-width: 950px) { .sent-stats { grid-template-columns: repeat(2,minmax(0,1fr)); } .sent-hero { flex-wrap: wrap; } }
 @media (max-width: 670px) { .sent-page { padding-top: 22px; } .sent-card-grid { grid-template-columns: 1fr; } .sent-section-head, .sent-shortcuts { align-items: flex-start; flex-direction: column; } }
 @media (max-width: 385px) { .sent-stats, .sent-facts { grid-template-columns: 1fr; } }
+
+.sent-feedback { margin-top: 22px; }
+.sent-status--cancelled, .sent-status--withdrawn { background: #e7edf5; color: #4e6079; }
+.sent-response--cancelled, .sent-response--withdrawn { background: #edf2f9; color: #4e6079; }
+.sent-cancel-form { margin-top: 16px; }
+.sent-cancel-button { border: 1px solid #b65b50; color: #933c33; background: #fff; border-radius: 9px; padding: 11px 16px; width: 100%; font-size: 14px; font-weight: 700; cursor: pointer; }
+.sent-cancel-button:hover { background: #fff0ee; }
+
+.invite-dialog { border: 1px solid #dce6f0; border-radius: 18px; padding: 0; width: min(94vw, 520px); max-height: min(90vh, 700px); color: var(--navy-deep); box-shadow: 0 26px 70px rgba(24,39,67,.24); }
+.invite-dialog::backdrop { background: rgba(20,33,55,.52); }
+.invite-dialog__head { display: flex; align-items: flex-start; gap: 13px; padding: 25px 26px 12px; }
+.invite-dialog__icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; background: #fff0e8; color: #a54b31; border-radius: 10px; font-weight: 800; }
+.invite-dialog__eyebrow { display: block; color: #4c607a; letter-spacing: .08em; text-transform: uppercase; font-size: 10px; font-weight: 800; margin: 0 0 6px; }
+.invite-dialog__head h2 { margin: 0; line-height: 1.23; font-size: 23px; color: var(--navy-deep); }
+.invite-dialog__close { margin-left: auto; background: transparent; border: 0; font-size: 26px; color: #5f6e82; cursor: pointer; }
+.invite-dialog__label { margin: 14px 26px 4px; font-size: 12px; color: #5c6a7f; font-weight: 700; }
+.invite-dialog__study { margin: 0 26px 12px; overflow-wrap: anywhere; font-size: 17px; font-weight: 800; }
+.invite-dialog__description { margin: 0 26px; font-size: 14px; color: #4e6178; line-height: 1.65; }
+.invite-dialog__actions { display: flex; justify-content: flex-end; gap: 10px; padding: 24px 26px 26px; flex-wrap: wrap; }
+.invite-dialog__secondary, .invite-dialog__danger { border-radius: 9px; padding: 12px 17px; cursor: pointer; font-size: 14px; font-weight: 700; }
+.invite-dialog__secondary { border: 1px solid #cddae7; background: #fff; color: var(--navy-deep); }
+.invite-dialog__danger { border: 1px solid #973d35; background: #a6473b; color: #fff; }
+.invite-dialog__secondary:hover { background: #f0f8ff; }
+.invite-dialog__danger:hover { background: #8e352f; }
+@media (max-width: 460px) { .invite-dialog__head { padding: 20px 19px 10px; } .invite-dialog__label, .invite-dialog__study { margin-left: 19px; margin-right: 19px; } .invite-dialog__description { margin-left: 19px; margin-right: 19px; } .invite-dialog__actions { padding: 20px 19px; } .invite-dialog__secondary, .invite-dialog__danger { flex: 1 1 100%; } }

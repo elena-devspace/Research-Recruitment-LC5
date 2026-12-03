@@ -19,6 +19,49 @@ function escapeSentRequest($value): string
     );
 }
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+$invitationError = '';
+$invitationSuccess = (string)($_SESSION['sent_invitation_success'] ?? '');
+unset($_SESSION['sent_invitation_success']);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    $token = $_POST['csrf_token'] ?? null;
+    $requestId = filter_input(INPUT_POST, 'request_id', FILTER_VALIDATE_INT);
+    $action = $_POST['action'] ?? null;
+
+    if (!is_string($token) || !hash_equals($_SESSION['csrf_token'], $token)) {
+        http_response_code(403);
+        $invitationError = 'Invalid request token. Refresh the page and try again.';
+    } elseif (!is_int($requestId) || $requestId < 1 || $action !== 'cancel_pending') {
+        http_response_code(400);
+        $invitationError = 'Invalid invitation action.';
+    } else {
+        try {
+            $cancel = $pdo->prepare(
+                "UPDATE participation_requests pr
+                 INNER JOIN studies s ON s.study_id = pr.study_id
+                 SET pr.status = 'cancelled', pr.responded_at = NOW()
+                 WHERE pr.request_id = ? AND pr.researcher_id = ?
+                   AND s.researcher_id = ? AND pr.status = 'pending'"
+            );
+            $cancel->execute([$requestId, $researcherId, $researcherId]);
+
+            if ($cancel->rowCount() === 1) {
+                $_SESSION['sent_invitation_success'] = 'Pending invitation cancelled successfully.';
+                $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+                header('Location: my-sent-requests.php');
+                exit;
+            }
+            $invitationError = 'This invitation cannot be cancelled. It may have been answered already.';
+        } catch (Throwable $exception) {
+            error_log('Researcher invitation cancellation error: ' . $exception->getMessage());
+            $invitationError = 'Unable to cancel the invitation. Please try again.';
+        }
+    }
+}
 
 $stmt = $pdo->prepare("
     SELECT
@@ -91,10 +134,6 @@ foreach ($requests as $request) {
     }
 }
 
-if (empty($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
-
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -102,15 +141,15 @@ if (empty($_SESSION['csrf_token'])) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Sent Invitations | Research Recruitment</title>
-    <link rel="stylesheet" href="../../assets/css/site.css?v=logo-20261202b">
+    <link rel="stylesheet" href="../../assets/css/site.css?v=2">
     <link rel="stylesheet" href="../../assets/css/dashboard.css">
-    <link rel="stylesheet" href="../../assets/css/my-sent-requests.css">
+    <link rel="stylesheet" href="../../assets/css/my-sent-requests.css?v=2">
 </head>
 <body>
 <header class="site-header">
     <div class="site-header__inner">
         <a class="brand" href="../../index.php" aria-label="Research Recruitment homepage">
-<span class="brand__mark">
+            <span class="brand__mark">
                 <img src="../../assets/images/WebsiteLogo.png" alt="" aria-hidden="true" width="795" height="301">
             </span>
         </a>
@@ -137,6 +176,13 @@ if (empty($_SESSION['csrf_token'])) {
         </div>
         <a href="find-volunteers.php" class="btn btn--primary">Find volunteers</a>
     </section>
+
+    <?php if ($invitationSuccess !== ''): ?>
+        <div class="feedback feedback--success sent-feedback" role="status"><?= escapeSentRequest($invitationSuccess) ?></div>
+    <?php endif; ?>
+    <?php if ($invitationError !== ''): ?>
+        <div class="feedback feedback--error sent-feedback" role="alert"><?= escapeSentRequest($invitationError) ?></div>
+    <?php endif; ?>
 
     <section class="sent-section" aria-labelledby="sent-overview-heading">
         <div class="sent-section-head">
@@ -173,7 +219,7 @@ if (empty($_SESSION['csrf_token'])) {
                 <?php foreach ($requests as $request): ?>
                     <?php
                     $status = (string)$request['request_status'];
-                    $statusClass = in_array($status, ['pending', 'accepted', 'declined'], true)
+                    $statusClass = in_array($status, ['pending', 'accepted', 'declined', 'cancelled', 'withdrawn'], true)
                         ? $status
                         : 'other';
                     $accepted = $status === 'accepted';
@@ -197,7 +243,7 @@ if (empty($_SESSION['csrf_token'])) {
                             <div><dt>Study status</dt><dd><?= escapeSentRequest(ucfirst((string)$request['study_status'])) ?></dd></div>
                             <div><dt>Sent at</dt><dd><?= escapeSentRequest($request['requested_at']) ?></dd></div>
                             <?php if (!empty($request['responded_at'])): ?>
-                                <div><dt>Responded at</dt><dd><?= escapeSentRequest($request['responded_at']) ?></dd></div>
+                                <div><dt><?= in_array($status, ['cancelled', 'withdrawn'], true) ? 'Updated at' : 'Responded at' ?></dt><dd><?= escapeSentRequest($request['responded_at']) ?></dd></div>
                             <?php endif; ?>
                         </dl>
 
@@ -241,10 +287,24 @@ if (empty($_SESSION['csrf_token'])) {
                                 The volunteer has accepted your invitation.
                             <?php elseif ($status === 'declined'): ?>
                                 The volunteer has declined your invitation.
+                            <?php elseif ($status === 'cancelled'): ?>
+                                You cancelled this invitation before it was accepted.
+                            <?php elseif ($status === 'withdrawn'): ?>
+                                The volunteer withdrew from this accepted invitation. Their place is no longer reserved.
                             <?php else: ?>
                                 Current response: <?= escapeSentRequest($status) ?>
                             <?php endif; ?>
                         </div>
+                        <?php if ($status === 'pending'): ?>
+                            <form method="post" action="my-sent-requests.php"
+                                  class="sent-cancel-form" data-sent-cancel-confirm
+                                  onsubmit="return confirm('Cancel this pending invitation? The volunteer will no longer be able to accept it.');">
+                                <input type="hidden" name="csrf_token" value="<?= escapeSentRequest($_SESSION['csrf_token']) ?>">
+                                <input type="hidden" name="request_id" value="<?= (int)$request['request_id'] ?>">
+                                <input type="hidden" name="action" value="cancel_pending">
+                                <button type="submit" class="sent-cancel-button">Cancel invitation</button>
+                            </form>
+                        <?php endif; ?>
                     </article>
                 <?php endforeach; ?>
             </div>
@@ -263,6 +323,79 @@ if (empty($_SESSION['csrf_token'])) {
         </div>
     </aside>
 </main>
+<dialog class="invite-dialog" id="cancel-invitation-dialog" aria-labelledby="cancel-invite-title" aria-describedby="cancel-invite-description">
+    <div class="invite-dialog__head">
+        <span class="invite-dialog__icon" aria-hidden="true">!</span>
+        <div>
+            <span class="invite-dialog__eyebrow">Confirm invitation action</span>
+            <h2 id="cancel-invite-title">Cancel this invitation?</h2>
+        </div>
+        <button type="button" class="invite-dialog__close" data-invite-close aria-label="Close confirmation">&times;</button>
+    </div>
+    <p class="invite-dialog__label">Selected study</p>
+    <p class="invite-dialog__study" data-invite-study></p>
+    <p class="invite-dialog__description" id="cancel-invite-description">The pending invitation will be marked as cancelled. The volunteer will no longer be able to accept it.</p>
+    <div class="invite-dialog__actions">
+        <button type="button" class="invite-dialog__secondary" data-invite-close>Keep invitation</button>
+        <button type="button" class="invite-dialog__danger" data-invite-confirm>Yes, cancel invitation</button>
+    </div>
+</dialog>
+<script>
+(() => {
+    const dialog = document.getElementById('cancel-invitation-dialog');
+    if (!dialog || typeof dialog.showModal !== 'function' ||
+        typeof HTMLFormElement.prototype.requestSubmit !== 'function') {
+        return;
+    }
+
+    const studyName = dialog.querySelector('[data-invite-study]');
+    let selectedForm = null;
+    let confirmedForm = null;
+
+    document.querySelectorAll('[data-sent-cancel-confirm]').forEach(form => {
+        form.removeAttribute('onsubmit');
+        form.addEventListener('submit', event => {
+            if (confirmedForm === form) {
+                return;
+            }
+
+            event.preventDefault();
+            if (dialog.open) {
+                return;
+            }
+
+            selectedForm = form;
+            studyName.textContent = form.closest('.sent-card')
+                ?.querySelector('h3')?.textContent?.trim() || 'Selected study';
+            dialog.showModal();
+        });
+    });
+
+    dialog.querySelector('[data-invite-confirm]').addEventListener('click', () => {
+        if (!selectedForm) {
+            return;
+        }
+
+        confirmedForm = selectedForm;
+        selectedForm = null;
+        confirmedForm.requestSubmit();
+    });
+
+    dialog.querySelectorAll('[data-invite-close]').forEach(button => {
+        button.addEventListener('click', () => dialog.close());
+    });
+
+    dialog.addEventListener('click', event => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+
+    dialog.addEventListener('close', () => {
+        selectedForm = null;
+    });
+})();
+</script>
 <footer class="site-footer">
     <div class="site-footer__inner">
         <span>© <?= date('Y') ?> Research Recruitment · KV6014 university project</span>
