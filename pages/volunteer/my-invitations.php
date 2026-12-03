@@ -96,13 +96,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if (!$state || $state['status'] !== 'pending') {
                     $error = 'This invitation has already been answered.';
                 } elseif ($decision === 'accepted' && $state['study_status'] !== 'open') {
-                    $error = 'This study is no longer open.';
+                    $error = 'This study is no longer open, so the invitation cannot be accepted. You can still decline it.';
                 } elseif (
                     $decision === 'accepted' &&
                     $capacity['remaining'] !== null &&
                     $capacity['remaining'] < 1
                 ) {
-                    $error = 'This study is full. The invitation cannot be accepted.';
+                    $error = 'This study has reached its participant capacity, so the invitation cannot be accepted. You can still decline it.';
                 } else {
                     $update = $pdo->prepare(
                         "UPDATE participation_requests
@@ -370,9 +370,9 @@ if (empty($_SESSION['csrf_token'])) {
                             <div class="invitation-card__actions">
                                 <h4>Respond to invitation</h4>
                                 <?php if ($invitation['study_status'] !== 'open'): ?>
-                                    <p class="invitation-card__warning">This study is no longer open. You cannot accept this invitation.</p>
+                                    <p class="invitation-card__warning" role="status">This study is no longer open, so accepting this invitation is unavailable. You can still decline it below.</p>
                                 <?php elseif ($capacity['remaining'] !== null && $capacity['remaining'] < 1): ?>
-                                    <p class="invitation-card__warning">This study is full. You cannot accept this invitation.</p>
+                                    <p class="invitation-card__warning" role="status">This study has reached its participant capacity. You cannot accept this invitation while it is full, but you can still decline it below.</p>
                                 <?php endif; ?>
                                 <form method="post" action="my-invitations.php" class="invitation-card__form">
                                     <input type="hidden" name="csrf_token" value="<?= escapeInvitation($_SESSION['invitation_csrf']) ?>">
